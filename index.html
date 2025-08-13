@@ -1,730 +1,136 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="th">
 <head>
-  <meta charset="UTF-8" />
+  <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Forex MiniGame — Candles + Backtest + SL/TP Drag</title>
-  <style>
-    :root{
-      --bg:#0b1220;        /* deep navy */
-      --panel:#0f172aee;   /* slate-900 */
-      --muted:#94a3b8;     /* slate-400 */
-      --text:#e5e7eb;      /* gray-200 */
-      --accent:#60a5fa;    /* blue-400 */
-      --buy:#22c55e;       /* green-500 */
-      --sell:#ef4444;      /* red-500 */
-      --warn:#f59e0b;      /* amber-500 */
-      --shadow:0 22px 40px rgba(0,0,0,.45), 0 2px 6px rgba(0,0,0,.5);
-      --radius:16px;
-    }
-    *{box-sizing:border-box}
-    html,body{height:100%;}
-    body{margin:0;background:radial-gradient(1200px 800px at 20% -10%, #11253d 0%, transparent 60%),
-                               radial-gradient(1000px 700px at 120% 0%, #1a2340 0%, transparent 60%),
-                               var(--bg);color:var(--text);font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,"Noto Sans",Ubuntu,Cantarell,"Helvetica Neue",Arial,"Apple Color Emoji","Segoe UI Emoji"}
-    #app{display:grid;grid-template-columns:320px 1fr;grid-template-rows:auto 1fr auto;gap:16px;padding:16px;height:100%;}
-    header,aside,main,footer{background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow);}
-    header{grid-column:1/3;padding:14px 16px;display:flex;align-items:center;justify-content:space-between}
-    header h1{margin:0;font-size:18px;font-weight:700;letter-spacing:.2px}
-    header .stat{display:flex;gap:14px;align-items:center;font-size:13px;color:var(--muted)}
-    header .pill{padding:6px 10px;border-radius:999px;background:#0b2a3f;color:#9dd2ff;border:1px solid #1f3e61}
-
-    aside{grid-row:2/4;padding:14px;display:flex;flex-direction:column;gap:12px;min-height:0}
-    aside h2{margin:6px 0 2px;font-size:13px;color:var(--muted);font-weight:600}
-    .row{display:flex;gap:8px;align-items:center}
-    select,input,button{background:#0b1324;border:1px solid #273047;color:var(--text);border-radius:12px;padding:10px 12px;font-size:14px}
-    select:focus,input:focus,button:focus{outline:2px solid #35528a}
-    button{cursor:pointer;transition:.15s transform,.15s background,.15s border-color}
-    button:hover{transform:translateY(-1px)}
-    .btn{width:100%}
-    .btn.buy{background:#052a1a;border-color:#104d30;color:#8df0b5}
-    .btn.sell{background:#2a0b0b;border-color:#5b1f1f;color:#ff9a9a}
-    .btn.secondary{background:#101a31;border-color:#2a3a6a;color:#a4b8f0}
-    .btn.warn{background:#2a1a05;border-color:#604112;color:#ffd38a}
-    .inline{display:inline-flex;gap:8px}
-    .muted{color:var(--muted)}
-    .tiny{font-size:12px}
-    .sl{color:var(--sell)}.tp{color:var(--buy)}
-    .divider{height:1px;background:#1d2740;margin:6px 0}
-    .log{flex:1;overflow:auto;border:1px solid #1e2b45;border-radius:12px;padding:8px;background:#0a1120}
-    .log table{width:100%;border-collapse:collapse;font-size:12px}
-    .log th,.log td{padding:6px;border-bottom:1px dashed #203257;text-align:right}
-    .log th:nth-child(1),.log td:nth-child(1){text-align:left}
-
-    main{position:relative;overflow:hidden}
-    #chart{width:100%;height:100%}
-    .hud{position:absolute;left:12px;top:12px;font-size:12px;background:#0b1324c9;border:1px solid #223357;padding:8px 10px;border-radius:10px}
-    .hud b{color:#c2d5ff}
-    .toast{position:absolute;right:12px;top:12px;background:#0b1324c9;border:1px solid #223357;padding:8px 12px;border-radius:10px;font-size:12px}
-
-    .modal{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,.6)}
-    .modal .card{background:#0c162c;border:1px solid #25355a;border-radius:16px;box-shadow:var(--shadow);max-width:480px;width:92%;padding:16px}
-    .modal h3{margin:0 0 10px;font-size:16px}
-
-    footer{grid-column:2/3;padding:10px 12px;display:flex;gap:10px;align-items:center}
-    .grow{flex:1}
-    .range{appearance:none;width:220px;height:6px;border-radius:8px;background:#13203b;outline:none}
-    .range::-webkit-slider-thumb{appearance:none;width:14px;height:14px;border-radius:999px;background:#5aa2ff;border:2px solid #294d86;cursor:pointer}
-
-    /* Tooltip label for draggable lines */
-    .tag{position:absolute;transform:translate(-50%, -50%);background:#0b1324;border:1px solid #223357;padding:2px 6px;border-radius:8px;font-size:11px;color:#cfe2ff;pointer-events:none;white-space:nowrap}
-  </style>
+  <title>Forex MiniGame • TV-like Backtest</title>
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div id="app">
-    <header>
-      <h1>Forex MiniGame · Candlesticks + Backtest + SL/TP Drag</h1>
-      <div class="stat">
-        <span class="pill">ยอดคงเหลือ (Balance): <b id="bal">$10,000.00</b></span>
-        <span class="pill">กำไร/ขาดทุนลอยตัว (Floating): <b id="flp">$0.00</b></span>
-        <span class="pill">ทุนรวม (Equity): <b id="eqv">$10,000.00</b></span>
-      </div>
-    </header>
+  <header class="topbar">
+    <div class="brand">Forex MiniGame</div>
+    <div class="controls">
+      <label>
+        สินทรัพย์
+        <select id="symbolSelect">
+          <option value="EURUSD">EUR/USD</option>
+          <option value="GBPUSD">GBP/USD</option>
+          <option value="USDJPY">USD/JPY</option>
+          <option value="XAUUSD">XAU/USD</option>
+          <option value="BTCUSD">BTC/USD</option>
+        </select>
+      </label>
+      <label>
+        Timeframe
+        <select id="tfSelect">
+          <option value="1">1m</option>
+          <option value="3">3m</option>
+          <option value="5" selected>5m</option>
+          <option value="15">15m</option>
+          <option value="60">1h</option>
+          <option value="240">4h</option>
+          <option value="1440">1D</option>
+        </select>
+      </label>
+      <label>
+        Speed
+        <input id="speedRange" type="range" min="1" max="20" step="1" value="5" />
+      </label>
+      <button id="playBtn">▶ เริ่ม</button>
+      <button id="pauseBtn">⏸ หยุด</button>
+      <span id="sessionBadge" class="badge">Session: —</span>
+      <span id="newsBadge" class="badge badgewarn">ไม่มีข่าว</span>
+    </div>
+  </header>
 
-    <aside>
-      <div class="row">
-        <div style="flex:1">
-          <h2>สัญลักษณ์</h2>
-          <select id="symbol"></select>
+  <main class="layout">
+    <aside class="left">
+      <section class="account">
+        <h3>บัญชี</h3>
+        <div class="grid2">
+          <div>Balance</div><div id="balance">10000.00</div>
+          <div>Equity</div><div id="equity">10000.00</div>
+          <div>Margin</div><div id="margin">0.00</div>
+          <div>Free Margin</div><div id="freeMargin">10000.00</div>
+          <div>Margin Level</div><div id="marginLevel">—</div>
         </div>
-        <div style="width:110px">
-          <h2>Lot</h2>
-          <input id="lot" type="number" step="0.01" min="0.01" value="0.10" />
+        <div class="row gap">
+          <button id="topupBtn">เติมเงิน +1,000</button>
+          <button id="withdrawBtn">ถอนเงิน -1,000</button>
         </div>
-      </div>
+      </section>
 
-      <div class="row">
-        <button class="btn buy" id="btnBuy">BUY (ตลาด)</button>
-        <button class="btn sell" id="btnSell">SELL (ตลาด)</button>
-      </div>
-      <div class="tiny muted">หลังเปิดออเดอร์: กด “ปรับ SL/TP” → ลากเส้น → กด “ยืนยัน SL/TP”. เส้นแสดงผล (เส้นจัดเข้า) จะขึ้นอัตโนมัติ</div>
-
-      <div class="row">
-        <button class="btn secondary" id="btnEdit">ปรับ SL/TP</button>
-        <button class="btn secondary" id="btnConfirm">ยืนยัน SL/TP</button>
-        <button class="btn warn" id="btnClose">ปิดออเดอร์</button>
-      </div>
-
-      <div class="divider"></div>
-      <div class="row">
-        <div class="inline">
-          <label class="tiny muted">RR ด่วน:</label>
-          <button class="btn secondary" id="rr1">1:1</button>
-          <button class="btn secondary" id="rr2">1:2</button>
-          <button class="btn secondary" id="rr3">1:3</button>
+      <section class="orders">
+        <h3>เข้าออเดอร์</h3>
+        <label>Lot <input id="lotInput" type="number" min="0.01" step="0.01" value="0.10"></label>
+        <div class="row gap">
+          <button id="buyBtn" class="buy">Buy</button>
+          <button id="sellBtn" class="sell">Sell</button>
         </div>
-      </div>
+        <div class="row gap">
+          <label>Limit Price <input id="limitPrice" type="number" step="0.0001" placeholder="เช่น 1.1050"></label>
+        </div>
+        <div class="row gap">
+          <button id="buyLimitBtn">Buy Limit</button>
+          <button id="sellLimitBtn">Sell Limit</button>
+        </div>
+        <div class="row gap">
+          <label>SL <input id="slInput" type="number" step="0.0001" placeholder="ไม่บังคับ"></label>
+          <label>TP <input id="tpInput" type="number" step="0.0001" placeholder="ไม่บังคับ"></label>
+        </div>
+        <div class="row gap">
+          <button id="closeAllBtn">ปิดทั้งหมด</button>
+        </div>
+        <h4>Positions</h4>
+        <div id="positions"></div>
+        <h4>Orders (Pending)</h4>
+        <div id="pending"></div>
+      </section>
 
-      <div class="divider"></div>
-      <h2>บันทึกออเดอร์</h2>
-      <div class="log">
-        <table id="tbl">
-          <thead>
-            <tr>
-              <th>เวลา</th><th>Sym</th><th>ฝั่ง</th><th>Lot</th><th>เข้า</th><th class="sl">SL</th><th class="tp">TP</th><th>ออก</th><th>Pips</th><th>P/L</th>
-            </tr>
-          </thead>
-          <tbody id="tbody"></tbody>
-        </table>
-      </div>
+      <section class="tools">
+        <h3>Drawing</h3>
+        <div class="row gap wrap">
+          <button data-tool="crosshair">Crosshair</button>
+          <button data-tool="hline">S/R</button>
+          <button data-tool="trendline">Trendline</button>
+          <button data-tool="longshort">Long/Short RR</button>
+          <button id="clearDrawBtn">ลบทั้งหมด</button>
+        </div>
+      </section>
 
-      <div class="row">
-        <button class="btn secondary" id="btnExport">Export CSV</button>
-        <button class="btn secondary" id="btnReset">รีเซ็ต</button>
-      </div>
-
-      <div class="tiny muted">หมายเหตุ: เกมนี้ใช้การคำนวณ pip/lot แบบง่ายเพื่อความสนุก ไม่ใช่เงื่อนไขโบรกเกอร์จริง</div>
+      <section class="stats">
+        <h3>สถิติ</h3>
+        <div class="grid2">
+          <div>Trades</div><div id="statTrades">0</div>
+          <div>Win %</div><div id="statWin">0%</div>
+          <div>Avg R</div><div id="statAvgR">0.00</div>
+          <div>PF</div><div id="statPF">0.00</div>
+          <div>Max DD</div><div id="statDD">0.00%</div>
+        </div>
+        <button id="openStats">ดูรายละเอียด</button>
+      </section>
     </aside>
 
-    <main>
-      <canvas id="chart"></canvas>
-      <div class="hud" id="hud">—</div>
-      <div class="toast" id="toast" style="display:none"></div>
-
-      <div class="modal" id="modal">
-        <div class="card">
-          <h3 id="modalTitle">ยืนยันออเดอร์</h3>
-          <div class="tiny muted" id="modalText"></div>
-          <div style="height:8px"></div>
-          <div class="row">
-            <button class="btn buy" id="confirmOk">ยืนยัน</button>
-            <button class="btn secondary" id="confirmCancel">ยกเลิก</button>
-          </div>
-        </div>
+    <section class="center">
+      <div class="chartwrap">
+        <canvas id="chart" width="1400" height="700"></canvas>
+        <div class="axis price" id="axisY"></div>
+        <div class="axis time" id="axisX"></div>
+        <div class="hint" id="hint">—</div>
       </div>
+    </section>
+  </main>
 
-      <!-- Floating tags for entry/SL/TP distances -->
-      <div id="tagEntry" class="tag" style="display:none"></div>
-      <div id="tagSL" class="tag" style="display:none"></div>
-      <div id="tagTP" class="tag" style="display:none"></div>
-    </main>
-
-    <footer>
-      <button class="btn secondary" id="btnStepBack">◀︎ ย้อน 1 แท่ง</button>
-      <button class="btn secondary" id="btnStep">▶︎ เดิน 1 แท่ง</button>
-      <button class="btn secondary" id="btnPlay">⏵ เล่น</button>
-      <button class="btn secondary" id="btnPause">⏸ หยุด</button>
-      <div class="grow"></div>
-      <span class="tiny muted">ความเร็ว</span>
-      <input class="range" id="speed" type="range" min="0.2" max="3" step="0.1" value="1.0" />
-    </footer>
+  <div id="statsModal" class="modal hidden">
+    <div class="dialog">
+      <header class="dialog-head">
+        <h3>สถิติการเทรด</h3>
+        <button id="closeStats">✕</button>
+      </header>
+      <div class="dialog-body" id="statsBody"></div>
+    </div>
   </div>
 
-<script>
-(() => {
-  // ---------- Symbol meta (simplified pip/lot model for a minigame) ----------
-  const SYMBOLS = {
-    EURUSD:{ name:'EUR/USD', start:1.1000, pipSize:0.0001, pipValuePerLot:10, decimals:5, baseVol:0.0012 },
-    GBPUSD:{ name:'GBP/USD', start:1.2800, pipSize:0.0001, pipValuePerLot:10, decimals:5, baseVol:0.0016 },
-    USDJPY:{ name:'USD/JPY', start:157.00, pipSize:0.01,   pipValuePerLot:9,  decimals:3, baseVol:0.20   },
-    XAUUSD:{ name:'XAU/USD', start:2400.0, pipSize:0.10,   pipValuePerLot:1,  decimals:2, baseVol:3.5    },
-    BTCUSD:{ name:'BTC/USD', start:60000,  pipSize:5,      pipValuePerLot:1,  decimals:1, baseVol:120   },
-  };
-
-  // ---------- State ----------
-  let state = {
-    symbolKey:'EURUSD',
-    lot:0.10,
-    candles:[],              // {time, open, high, low, close}
-    cursor:null,             // {x,y}
-    hoverPrice:null,
-    playing:false,
-    speed:1,
-    width:0,height:0,
-    rightMargin:70,
-    topPad:16,bottomPad:24,leftPad:12,
-    barsVisible:180,
-    idx:0,                   // last completed candle index (0-based)
-    intra:null,              // intra-bar path progress
-    balance:10000,
-    equity:10000,
-    floatPL:0,
-    positions:[],            // active positions (max 1 for simplicity)
-    orders:[],               // not used (kept for future pending orders)
-    drag:{ target:null, type:null }, // dragging SL/TP
-    editingSLTP:false,       // true when user is editing SL/TP
-  };
-
-  // ---------- Helpers ----------
-  const el = id=>document.getElementById(id);
-  const fmt = (n, d=2)=> (n>=0?"$":"-$") + Math.abs(n).toFixed(d);
-  const fnum = (n, d=2)=> n.toFixed(d);
-  const nowStr = ()=> new Date().toLocaleTimeString();
-
-  function pipify(sym, price){
-    const p = SYMBOLS[sym];
-    const step = p.pipSize;
-    return Math.round(price/step)*step;
-  }
-
-  function pipsBetween(sym, a, b){
-    const p = SYMBOLS[sym];
-    return (b - a) / p.pipSize;
-  }
-
-  function valuePerPip(sym){
-    return SYMBOLS[sym].pipValuePerLot;
-  }
-
-  function atr(period=14){
-    const N = state.candles.length;
-    if(N < period+1) return 0;
-    let sum = 0;
-    for(let i=N-period; i<N; i++){
-      const c = state.candles[i];
-      const prev = state.candles[i-1];
-      const tr = Math.max(c.high - c.low, Math.abs(c.high - prev.close), Math.abs(c.low - prev.close));
-      sum += tr;
-    }
-    return sum/period;
-  }
-
-  // ---------- Price engine (random walk w/ wick order) ----------
-  function genNextCandle(){
-    const sym = state.symbolKey;
-    const meta = SYMBOLS[sym];
-    const prev = state.candles[state.candles.length-1];
-    const open = prev? prev.close : meta.start;
-    const vol = meta.baseVol * (0.7 + Math.random()*1.3); // volatility variance
-    // bias
-    const dir = (Math.random()<0.53? 1 : -1);
-    let close = open + dir * vol * (0.3 + Math.random()*0.7);
-    let high = Math.max(open, close) + Math.random()*vol*0.6;
-    let low  = Math.min(open, close) - Math.random()*vol*0.6;
-
-    // ensure decimals
-    const fix = (v)=> Number(v.toFixed(meta.decimals));
-    const c = { time: Date.now(), open: fix(open), high: fix(high), low: fix(low), close: fix(close) };
-
-    // create intra path: either go High first then Low then Close, or Low→High→Close
-    const pathHL = Math.random()<0.5 ? ['H','L','C'] : ['L','H','C'];
-    c._path = buildIntraPath(c, pathHL);
-    return c;
-  }
-
-  function buildIntraPath(c, order){
-    const points = [];
-    const push = (price)=> points.push(price);
-    push(c.open);
-    for(const step of order){
-      if(step==='H') push(c.high);
-      else if(step==='L') push(c.low);
-      else if(step==='C') push(c.close);
-    }
-    // interpolate between points into ~60 micro-steps
-    const micro = [];
-    const totalSeg = points.length - 1;
-    const segSteps = Math.max(1, Math.floor(60/totalSeg));
-    for(let i=0;i<points.length-1;i++){
-      const a = points[i], b = points[i+1];
-      for(let s=0;s<segSteps;s++){
-        const t = s/segSteps;
-        micro.push(a + (b-a)*t);
-      }
-    }
-    micro.push(points[points.length-1]);
-    return micro;
-  }
-
-  function stepForward(){
-    // finish intra path if exists, checking SL/TP intra-bar
-    if(state.intra && state.intra.idx < state.intra.path.length-1){
-      state.intra.idx += Math.max(1, Math.floor(4*state.speed));
-      const price = state.intra.path[Math.min(state.intra.idx, state.intra.path.length-1)];
-      priceUpdate(price);
-      return; // still inside candle
-    }
-    // close current candle (if any), then create the next one
-    const c = genNextCandle();
-    state.candles.push(c);
-    state.idx = state.candles.length-1;
-    state.intra = { path:c._path, idx:0 };
-    priceUpdate(c.open);
-  }
-
-  function stepBack(){
-    if(state.candles.length>1){
-      state.candles.pop();
-      state.idx = state.candles.length-1;
-      state.intra = null;
-      recomputeFloating();
-    }
-  }
-
-  function priceUpdate(px){
-    const last = lastCandle();
-    if(!last) return;
-    // adjust current candle high/low/close to include px
-    last.high = Math.max(last.high, px);
-    last.low = Math.min(last.low, px);
-    last.close = px;
-    // evaluate SL/TP triggers on active position
-    if(state.positions[0] && !state.editingSLTP){
-      tryCloseByStops(px);
-    }
-    recomputeFloating();
-  }
-
-  function tryCloseByStops(px){
-    const pos = state.positions[0];
-    if(!pos) return;
-    if(pos.side==='long'){
-      if(pos.sl && px <= pos.sl){ closePosition(px, 'SL'); }
-      else if(pos.tp && px >= pos.tp){ closePosition(px, 'TP'); }
-    } else {
-      if(pos.sl && px >= pos.sl){ closePosition(px, 'SL'); }
-      else if(pos.tp && px <= pos.tp){ closePosition(px, 'TP'); }
-    }
-  }
-
-  function recomputeFloating(){
-    const price = lastPrice();
-    let fl = 0;
-    if(state.positions[0]){
-      const p = state.positions[0];
-      const pips = pipsBetween(state.symbolKey, p.entry, price) * (p.side==='long'?1:-1);
-      fl = pips * valuePerPip(state.symbolKey) * p.lot;
-    }
-    state.floatPL = fl;
-    state.equity = state.balance + state.floatPL;
-    // update header stats
-    el('bal').textContent = `$${state.balance.toFixed(2)}`;
-    el('flp').textContent = fmt(state.floatPL);
-    el('eqv').textContent = `$${state.equity.toFixed(2)}`;
-  }
-
-  const lastCandle = ()=> state.candles[state.candles.length-1];
-  const lastPrice = ()=> lastCandle()?.close ?? SYMBOLS[state.symbolKey].start;
-
-  // ---------- Drawing ----------
-  const canvas = el('chart');
-  const ctx = canvas.getContext('2d');
-
-  function resize(){
-    const rect = canvas.getBoundingClientRect();
-    canvas.width = Math.floor(rect.width * devicePixelRatio);
-    canvas.height = Math.floor(rect.height * devicePixelRatio);
-    state.width = canvas.width; state.height = canvas.height;
-    draw();
-  }
-  window.addEventListener('resize', resize);
-
-  function draw(){
-    const dpr = devicePixelRatio;
-    const W = state.width, H = state.height;
-    ctx.clearRect(0,0,W,H);
-    ctx.save();
-    // background
-    ctx.fillStyle = '#0b1220';
-    ctx.fillRect(0,0,W,H);
-
-    const padL = state.leftPad*dpr, padR = state.rightMargin*dpr, padT = state.topPad*dpr, padB = state.bottomPad*dpr;
-    const plotW = W - padL - padR, plotH = H - padT - padB;
-
-    const bars = state.candles;
-    const start = Math.max(0, bars.length - state.barsVisible);
-    const view = bars.slice(start);
-    if(view.length===0) return;
-
-    // scale
-    let hi=-Infinity, lo=Infinity;
-    for(const c of view){ hi = Math.max(hi, c.high); lo = Math.min(lo, c.low); }
-    const pad = (hi-lo)*0.1 + 1e-9;
-    hi += pad; lo -= pad;
-    const yOf = (p)=> padT + (hi - p) * (plotH / (hi-lo));
-    const xStep = plotW / view.length;
-
-    // grid
-    ctx.strokeStyle = '#14233f'; ctx.lineWidth = 1*dpr;
-    ctx.setLineDash([2*dpr, 5*dpr]);
-    for(let i=0;i<6;i++){
-      const y = padT + i*(plotH/5);
-      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL+plotW, y); ctx.stroke();
-    }
-    ctx.setLineDash([]);
-
-    // candles
-    const wickW = Math.max(1, Math.floor(1*dpr));
-    const bodyMin = Math.max(1, Math.floor(4*dpr));
-    const bodyW = Math.max(bodyMin, Math.floor(xStep*0.6));
-    let x = padL + xStep*0.5;
-    for(const c of view){
-      const up = c.close >= c.open;
-      const col = up ? '#3bd38a' : '#ff7b7b';
-      const yo = yOf(c.open), yc = yOf(c.close), yh = yOf(c.high), yl = yOf(c.low);
-      // wick
-      ctx.strokeStyle = col; ctx.lineWidth = wickW;
-      ctx.beginPath(); ctx.moveTo(x, yh); ctx.lineTo(x, yl); ctx.stroke();
-      // body
-      ctx.fillStyle = col;
-      const yTop = Math.min(yo, yc), yBot = Math.max(yo, yc);
-      ctx.fillRect(x - bodyW/2, yTop, bodyW, Math.max(1, yBot - yTop));
-      x += xStep;
-    }
-
-    // price scale (right)
-    ctx.fillStyle = '#9fb7df';
-    ctx.font = `${12*dpr}px ui-sans-serif`;
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    const steps = 6;
-    for(let i=0;i<=steps;i++){
-      const p = lo + (i/steps)*(hi-lo);
-      const y = yOf(p);
-      ctx.fillText(p.toFixed(SYMBOLS[state.symbolKey].decimals), W - (state.rightMargin-6)*dpr, y);
-    }
-
-    // crosshair + hover price
-    if(state.cursor){
-      const cx = state.cursor.x * dpr, cy = state.cursor.y * dpr;
-      ctx.strokeStyle = '#244e87'; ctx.lineWidth = 1*dpr; ctx.setLineDash([3*dpr, 6*dpr]);
-      ctx.beginPath(); ctx.moveTo(padL, cy); ctx.lineTo(padL+plotW, cy); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, padT+plotH); ctx.stroke();
-      ctx.setLineDash([]);
-      const price = lo + (H - padB - cy) * ( (hi-lo) / plotH );
-      state.hoverPrice = pipify(state.symbolKey, price);
-    }
-
-    // active position: draw entry, SL, TP lines (เส้นจัดเข้า)
-    if(state.positions[0]){
-      const p = state.positions[0];
-      const yE = yOf(p.entry);
-      // entry line
-      drawHLine(yE, '#5aa2ff');
-      drawLabel(yE, `Entry ${p.entry.toFixed(SYMBOLS[state.symbolKey].decimals)}`, '#5aa2ff');
-
-      if(p.sl){ drawHLine(yOf(p.sl), '#ff8a8a'); drawLabel(yOf(p.sl), `SL ${p.sl.toFixed(SYMBOLS[state.symbolKey].decimals)}`, '#ff8a8a'); }
-      if(p.tp){ drawHLine(yOf(p.tp), '#8df0b5'); drawLabel(yOf(p.tp), `TP ${p.tp.toFixed(SYMBOLS[state.symbolKey].decimals)}`, '#8df0b5'); }
-
-      // RR hint
-      if(p.sl && p.tp){
-        const rr = Math.abs( pipsBetween(state.symbolKey, p.entry, p.tp) / pipsBetween(state.symbolKey, p.entry, p.sl) );
-        drawRRBox(Math.max(yOf(p.tp), yOf(p.sl)), Math.min(yOf(p.tp), yOf(p.sl)), rr);
-      }
-    }
-
-    ctx.restore();
-
-    function drawHLine(y, color){
-      ctx.strokeStyle=color; ctx.lineWidth=1.5*dpr; ctx.setLineDash([6*dpr,6*dpr]);
-      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL+plotW, y); ctx.stroke();
-      ctx.setLineDash([]);
-    }
-    function drawLabel(y, text, color){
-      ctx.fillStyle = '#0b1324';
-      ctx.strokeStyle = '#223357';
-      ctx.lineWidth = 2*dpr;
-      const x0 = padL+plotW+8*dpr, y0=y;
-      const w= W - x0 - 8*dpr, h=18*dpr;
-      ctx.strokeRect(x0, y0-h/2, w, h);
-      ctx.fillRect(x0, y0-h/2, w, h);
-      ctx.fillStyle = color;
-      ctx.font = `${11*dpr}px ui-sans-serif`; ctx.textAlign='left'; ctx.textBaseline='middle';
-      ctx.fillText(text, x0+6*dpr, y0);
-    }
-    function drawRRBox(yTop, yBot, rr){
-      const mid = (yTop+yBot)/2;
-      ctx.fillStyle = '#0b1324cc';
-      ctx.strokeStyle = '#223357'; ctx.lineWidth = 1*dpr;
-      ctx.beginPath();
-      ctx.roundRect ? ctx.roundRect(10*dpr, mid-12*dpr, 80*dpr, 24*dpr, 8*dpr) : ctx.rect(10*dpr, mid-12*dpr, 80*dpr, 24*dpr);
-      ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#cfe2ff'; ctx.font = `${12*dpr}px ui-sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
-      ctx.fillText(`RR ~ ${rr.toFixed(2)}`, 50*dpr, mid);
-    }
-  }
-
-  // ---------- Mouse / Drag for SL/TP ----------
-  canvas.addEventListener('mousemove', (e)=>{
-    const rect = canvas.getBoundingClientRect();
-    state.cursor = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-    draw();
-    updateTags();
-  });
-  canvas.addEventListener('mouseleave', ()=>{ state.cursor=null; state.hoverPrice=null; draw(); hideTags(); });
-
-  canvas.addEventListener('mousedown', (e)=>{
-    if(!state.editingSLTP) return; // drag only in edit mode
-    const pos = state.positions[0]; if(!pos) return;
-    const rect = canvas.getBoundingClientRect();
-    const y = (e.clientY - rect.top) * devicePixelRatio;
-    const hit = detectHitLine(y);
-    if(hit){ state.drag = { target:hit, type:hit }; }
-  });
-  window.addEventListener('mouseup', ()=>{ state.drag={target:null,type:null}; });
-  window.addEventListener('mousemove', (e)=>{
-    if(!state.editingSLTP) return;
-    if(!state.drag.target) return;
-    const rect = canvas.getBoundingClientRect();
-    const h = state.height, padB = state.bottomPad*devicePixelRatio, padT = state.topPad*devicePixelRatio;
-    const plotH = h - padT - padB;
-
-    const y = (e.clientY - rect.top) * devicePixelRatio;
-    const bars = state.candles;
-    const start = Math.max(0, bars.length - state.barsVisible);
-    const view = bars.slice(start);
-    let hi=-Infinity, lo=Infinity;
-    for(const c of view){ hi = Math.max(hi, c.high); lo = Math.min(lo, c.low); }
-    const pad = (hi-lo)*0.1 + 1e-9; hi+=pad; lo-=pad;
-    const price = lo + ( (h - padB - y) * ( (hi-lo) / plotH ) );
-    const snapped = pipify(state.symbolKey, price);
-
-    const pos = state.positions[0];
-    if(state.drag.type==='SL') pos.sl = snapped;
-    if(state.drag.type==='TP') pos.tp = snapped;
-    draw(); updateTags();
-  });
-
-  function detectHitLine(y){
-    const p = state.positions[0]; if(!p) return null;
-    const dpr = devicePixelRatio;
-    const bars = state.candles; const start = Math.max(0, bars.length - state.barsVisible);
-    const view = bars.slice(start);
-    let hi=-Infinity, lo=Infinity; for(const c of view){ hi=Math.max(hi,c.high); lo=Math.min(lo,c.low);} const pad=(hi-lo)*0.1 + 1e-9; hi+=pad; lo-=pad;
-    const padT = state.topPad*dpr, padB = state.bottomPad*dpr, plotH = state.height - padT - padB;
-    const yOf = (px)=> padT + (hi - px) * (plotH/(hi-lo));
-    const yE = yOf(p.entry), ySL = p.sl? yOf(p.sl):null, yTP = p.tp? yOf(p.tp):null;
-    const hitDist = 8*dpr;
-    if(ySL && Math.abs(y - ySL) <= hitDist) return 'SL';
-    if(yTP && Math.abs(y - yTP) <= hitDist) return 'TP';
-    return null;
-  }
-
-  function updateTags(){
-    const pos = state.positions[0]; if(!pos){ hideTags(); return; }
-    const dpr = devicePixelRatio;
-    const bars = state.candles; const start = Math.max(0, bars.length - state.barsVisible);
-    const view = bars.slice(start);
-    let hi=-Infinity, lo=Infinity; for(const c of view){ hi=Math.max(hi,c.high); lo=Math.min(lo,c.low);} const pad=(hi-lo)*0.1 + 1e-9; hi+=pad; lo-=pad;
-    const padT = state.topPad*dpr, padB = state.bottomPad*dpr, plotH = state.height - padT - padB;
-    const yOf = (px)=> padT + (hi - px) * (plotH/(hi-lo));
-
-    const rect = canvas.getBoundingClientRect();
-
-    const showTag = (elTag, y, text)=>{
-      elTag.style.display='block';
-      elTag.style.left = `${rect.left + 120}px`;
-      elTag.style.top = `${rect.top + (y/dpr)}px`;
-      elTag.textContent=text;
-    };
-
-    // Entry
-    const pipsEsl = pos.sl ? Math.abs(pipsBetween(state.symbolKey, pos.entry, pos.sl)) : 0;
-    const pipsEtp = pos.tp ? Math.abs(pipsBetween(state.symbolKey, pos.entry, pos.tp)) : 0;
-    const rr = (pos.sl&&pos.tp && pipsEsl>0) ? (pipsEtp/pipsEsl) : null;
-
-    const eY = yOf(pos.entry), slY = pos.sl ? yOf(pos.sl):null, tpY = pos.tp ? yOf(pos.tp):null;
-    showTag(el('tagEntry'), eY, `Entry @ ${pos.entry.toFixed(SYMBOLS[state.symbolKey].decimals)}`);
-    if(slY) showTag(el('tagSL'), slY, `SL • ${pipsEsl.toFixed(1)} pips`); else el('tagSL').style.display='none';
-    if(tpY) showTag(el('tagTP'), tpY, `TP • ${pipsEtp.toFixed(1)} pips${rr?` • RR ${rr.toFixed(2)}`:''}`); else el('tagTP').style.display='none';
-  }
-  function hideTags(){ ['tagEntry','tagSL','tagTP'].forEach(id=>{ el(id).style.display='none'; }); }
-
-  // ---------- Trading ----------
-  function openMarket(side){
-    const sym = state.symbolKey; const price = lastPrice();
-    const lot = Math.max(0.01, Number(el('lot').value)||0.1);
-    const a = atr(14) || (SYMBOLS[sym].pipSize*30);
-    const defaultSL = pipify(sym, side==='long'? price - a*1.0 : price + a*1.0);
-    const defaultTP = pipify(sym, side==='long'? price + a*1.0 : price - a*1.0);
-
-    // modal confirm entry
-    showConfirm(`ยืนยันเปิด ${side==='long'?'BUY':'SELL'} ${SYMBOLS[sym].name} @ ${price.toFixed(SYMBOLS[sym].decimals)}\nLot ${lot}. จะตั้ง SL/TP เริ่มต้น = 1×ATR (ลากแก้ไขได้).` , ()=>{
-      state.positions = [{ side, entry: price, sl: defaultSL, tp: defaultTP, lot, openTime:Date.now() }];
-      state.editingSLTP = true; toast('เปิดออเดอร์แล้ว: กด/ลากเส้น SL/TP แล้วกด “ยืนยัน SL/TP”');
-      draw(); updateTags();
-    });
-  }
-
-  function closePosition(price=null, reason='Manual'){
-    const pos = state.positions[0]; if(!pos) return;
-    const px = price ?? lastPrice();
-    const pips = pipsBetween(state.symbolKey, pos.entry, px) * (pos.side==='long'?1:-1);
-    const pl = pips * valuePerPip(state.symbolKey) * pos.lot;
-    state.balance += pl; state.positions = []; state.editingSLTP=false; state.floatPL=0; state.equity=state.balance;
-    addLog({ sym: state.symbolKey, side:pos.side, lot:pos.lot, entry:pos.entry, sl:pos.sl, tp:pos.tp, exit:px, pips, pl, reason });
-    toast(`${reason} ปิดออเดอร์: ${pl>=0?'+':''}${pl.toFixed(2)} USD`);
-    draw(); updateTags();
-  }
-
-  function addLog({sym,side,lot,entry,sl,tp,exit,pips,pl}){
-    const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${nowStr()}</td><td>${SYMBOLS[sym].name}</td><td>${side}</td><td>${lot.toFixed(2)}</td>`+
-                   `<td>${entry.toFixed(SYMBOLS[sym].decimals)}</td>`+
-                   `<td class="sl">${sl?sl.toFixed(SYMBOLS[sym].decimals):'-'}</td>`+
-                   `<td class="tp">${tp?tp.toFixed(SYMBOLS[sym].decimals):'-'}</td>`+
-                   `<td>${exit.toFixed(SYMBOLS[sym].decimals)}</td>`+
-                   `<td>${pips.toFixed(1)}</td><td>${pl.toFixed(2)}</td>`;
-    el('tbody').prepend(tr);
-  }
-
-  function setQuickRR(r){
-    const pos = state.positions[0]; if(!pos) return;
-    if(!pos.sl) return;
-    const sym = state.symbolKey;
-    const dist = Math.abs(pos.entry - pos.sl);
-    pos.tp = pipify(sym, pos.side==='long'? pos.entry + dist*r : pos.entry - dist*r);
-    draw(); updateTags();
-  }
-
-  function exportCSV(){
-    const rows = [['time','symbol','side','lot','entry','sl','tp','exit','pips','pl']];
-    const tb = el('tbody');
-    for(const tr of tb.querySelectorAll('tr')){
-      const tds = [...tr.querySelectorAll('td')].map(td=>td.textContent);
-      rows.push(tds);
-    }
-    const csv = rows.map(r=>r.join(',')).join('\n');
-    const blob = new Blob([csv], {type:'text/csv'});
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'trades.csv';
-    a.click();
-  }
-
-  // ---------- UI wiring ----------
-  function initUI(){
-    // symbols
-    const sel = el('symbol');
-    for(const k of Object.keys(SYMBOLS)){
-      const o = document.createElement('option'); o.value=k; o.textContent=SYMBOLS[k].name; sel.appendChild(o);
-    }
-    sel.value = state.symbolKey;
-    sel.addEventListener('change', ()=>{ state.symbolKey = sel.value; seed(); });
-
-    // lot
-    el('lot').addEventListener('change', ()=>{ state.lot = Math.max(0.01, Number(el('lot').value)||0.1); })
-
-    // trade buttons
-    el('btnBuy').addEventListener('click', ()=>openMarket('long'));
-    el('btnSell').addEventListener('click', ()=>openMarket('short'));
-    el('btnClose').addEventListener('click', ()=> closePosition(null,'Manual'));
-
-    // SLTP edit/confirm
-    el('btnEdit').addEventListener('click', ()=>{ if(state.positions[0]){ state.editingSLTP=true; toast('โหมดแก้ไข SL/TP: ลากเส้นแล้วกด “ยืนยัน SL/TP”'); }});
-    el('btnConfirm').addEventListener('click', ()=>{ if(state.positions[0]){ state.editingSLTP=false; toast('ยืนยัน SL/TP แล้ว'); }});
-
-    // quick RR
-    el('rr1').addEventListener('click', ()=>setQuickRR(1));
-    el('rr2').addEventListener('click', ()=>setQuickRR(2));
-    el('rr3').addEventListener('click', ()=>setQuickRR(3));
-
-    // backtest controls
-    el('btnStep').addEventListener('click', ()=>{ stepForward(); draw(); });
-    el('btnStepBack').addEventListener('click', ()=>{ stepBack(); draw(); });
-    el('btnPlay').addEventListener('click', ()=>{ state.playing=true; });
-    el('btnPause').addEventListener('click', ()=>{ state.playing=false; });
-    el('speed').addEventListener('input', ()=>{ state.speed = Number(el('speed').value)||1; });
-
-    // misc
-    el('btnExport').addEventListener('click', exportCSV);
-    el('btnReset').addEventListener('click', ()=>{ seed(true); toast('รีเซ็ตกราฟและยอดคงเหลือแล้ว'); });
-
-    // confirm modal
-    el('confirmOk').addEventListener('click', ()=>{ hideConfirm(); if(confirmCb) confirmCb(); });
-    el('confirmCancel').addEventListener('click', ()=>{ hideConfirm(); });
-  }
-
-  // ---------- Confirm modal ----------
-  let confirmCb = null;
-  function showConfirm(text, cb){ confirmCb=cb; el('modalText').textContent = text; el('modalTitle').textContent='ยืนยันออเดอร์'; el('modal').style.display='flex'; }
-  function hideConfirm(){ el('modal').style.display='none'; }
-
-  function toast(msg){ const t = el('toast'); t.textContent=msg; t.style.display='block'; clearTimeout(t._to); t._to=setTimeout(()=>t.style.display='none', 2500); }
-
-  // ---------- Loop ----------
-  function loop(){
-    if(state.playing){
-      // advance based on speed
-      const steps = Math.max(1, Math.floor(state.speed));
-      for(let i=0;i<steps;i++) stepForward();
-      draw();
-    }
-    requestAnimationFrame(loop);
-  }
-
-  // ---------- Seed ----------
-  function seed(resetBalance=false){
-    state.candles = [];
-    state.positions = []; state.orders = []; state.intra=null; state.idx=0; state.editingSLTP=false; hideTags();
-    if(resetBalance){ state.balance=10000; state.floatPL=0; state.equity=state.balance; el('tbody').innerHTML=''; }
-    const meta = SYMBOLS[state.symbolKey];
-    // create initial candle
-    state.candles.push({time:Date.now(), open:meta.start, high:meta.start, low:meta.start, close:meta.start, _path:[meta.start]});
-    // warm up with 120 bars
-    for(let i=0;i<120;i++){
-      const c = genNextCandle(); state.candles.push(c);
-    }
-    state.idx = state.candles.length-1; state.intra={path:state.candles[state.idx]._path, idx:0};
-    recomputeFloating();
-    resize();
-  }
-
-  // ---------- Boot ----------
-  initUI();
-  seed();
-  resize();
-  loop();
-})();
-</script>
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>
